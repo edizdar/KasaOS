@@ -1,0 +1,26 @@
+{
+  "name": "kasaos",
+  "version": "1.0.0",
+  "description": "Şifreli Sanal Masaüstü (Argon2id + AES-256-GCM)",
+  "main": "src/main/main.js",
+  "author": "KasaOS",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "test": "node test/crypto-vault.test.js",
+    "build:exe": "electron-builder --win"
+  },
+  "devDependencies": {
+    "electron": "^45.5.0"
+  },
+  "build": {
+    "appId": "com.kasaos.virtualdesktop",
+    "productName": "KasaOS",
+    "directories": {
+      "output": "dist"
+    },
+    "win": {
+      "target": "portable"
+    }
+  }
+}

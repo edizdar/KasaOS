@@ -1,0 +1,10 @@
+node_modules/
+dist/
+*.exe
+*.log
+config.json
+*.kkey
+*.enc
+*.vblob
+.DS_Store
+Thumbs.db

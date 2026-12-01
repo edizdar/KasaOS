@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KasaOS — Kullanım Rehberi</title>
+  <style>
+    :root {
+      --bg: #070914;
+      --surface: #0f1426;
+      --surface-2: #151c36;
+      --border: #232d4d;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #6366f1;
+      --emerald: #10b981;
+      --accent-soft: rgba(99, 102, 241, 0.16);
+      --emerald-soft: rgba(16, 185, 129, 0.14);
+      --warn-bg: rgba(245, 158, 11, 0.12);
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background: radial-gradient(circle at top right, #1b1f44 0%, var(--bg) 48%);
+      color: var(--text);
+      font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif;
+      line-height: 1.65;
+    }
+    .layout {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 28px 20px 64px;
+      display: grid;
+      grid-template-columns: 260px 1fr;
+      gap: 24px;
+    }
+    @media (max-width: 860px) {
+      .layout { grid-template-columns: 1fr; }
+      aside { position: static !important; }
+    }
+    aside {
+      position: sticky;
+      top: 20px;
+      align-self: start;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px;
+    }
+    .brand {
+      font-size: 18px;
+      font-weight: 700;
+      color: #f8fafc;
+      margin-bottom: 4px;
+    }
+    .brand-sub {
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 16px;
+    }
+    nav a {
+      display: block;
+      padding: 8px 10px;
+      margin-bottom: 4px;
+      border-radius: 8px;
+      color: var(--muted);
+      text-decoration: none;
+      font-size: 13.5px;
+      font-weight: 500;
+      transition: background 0.15s, color 0.15s;
+    }
+    nav a:hover {
+      background: var(--accent-soft);
+      color: #e0e7ff;
+    }
+    .hero {
+      background: linear-gradient(135deg, #111834 0%, #1b1b4b 100%);
+      border: 1px solid #312e81;
+      border-radius: 16px;
+      padding: 28px;
+      margin-bottom: 22px;
+    }
+    .badge {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--emerald-soft);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      color: #6ee7b7;
+      font-size: 12px;
+      font-weight: 600;
+      margin-bottom: 10px;
+    }
+    h1 {
+      margin: 0 0 8px;
+      font-size: 28px;
+      color: #f8fafc;
+    }
+    .hero p {
+      margin: 0;
+      color: #cbd5e1;
+      font-size: 15px;
+    }
+    section {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 22px 24px;
+      margin-bottom: 18px;
+    }
+    h2 {
+      margin: 0 0 12px;
+      font-size: 19px;
+      color: #f8fafc;
+    }
+    p { margin: 8px 0; color: #cbd5e1; }
+    ul, ol { margin: 8px 0 8px 20px; padding: 0; color: #cbd5e1; }
+    li { margin-bottom: 6px; }
+    .cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+      margin-top: 12px;
+    }
+    .card {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+    }
+    .card strong {
+      display: block;
+      color: #f8fafc;
+      margin-bottom: 4px;
+      font-size: 14px;
+    }
+    .card span {
+      font-size: 13px;
+      color: var(--muted);
+    }
+    kbd {
+      display: inline-block;
+      padding: 2px 7px;
+      font-family: Consolas, monospace;
+      font-size: 12.5px;
+      background: #020617;
+      border: 1px solid #334155;
+      border-bottom-width: 2px;
+      border-radius: 5px;
+      color: #f8fafc;
+    }
+    .alert {
+      border-radius: 10px;
+      padding: 12px 14px;
+      margin: 12px 0;
+      font-size: 13.5px;
+    }
+    .alert-ok {
+      background: var(--emerald-soft);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      color: #a7f3d0;
+    }
+    .alert-warn {
+      background: var(--warn-bg);
+      border: 1px solid rgba(245, 158, 11, 0.38);
+      color: #fde68a;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 10px;
+      font-size: 13.5px;
+    }
+    th, td {
+      text-align: left;
+      padding: 9px 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    th { color: #94a3b8; font-weight: 600; }
+    footer {
+      text-align: center;
+      color: #64748b;
+      font-size: 12.5px;
+      margin-top: 24px;
+    }
+  </style>
+</head>
+<body>
+  <div class="layout">
+    <aside>
+      <div class="brand">🛡️ KasaOS Rehberi</div>
+      <div class="brand-sub">Argon2id + AES-256-GCM</div>
+      <nav>
+        <a href="#nedir">1. KasaOS Nedir?</a>
+        <a href="#kurulum">2. Çevrimdışı Kurulum</a>
+        <a href="#olusturma">3. Kasa Oluştur &amp; Aç</a>
+        <a href="#uygulamalar">4. Uygulamalar &amp; Kısayollar</a>
+        <a href="#tasima">5. Başka Bilgisayarda Kullanım</a>
+        <a href="#gizlilik">6. Hayalet Mod &amp; Temizlik</a>
+      </nav>
+    </aside>
+
+    <main>
+      <div class="hero">
+        <div class="badge">Tam Çevrimdışı • Node.js Gerektirmez • v1.0</div>
+        <h1>KasaOS — Şifreli Sanal Masaüstü</h1>
+        <p>Seçtiğiniz bir klasördeki (ör. <code>E:\Kasa</code>) tüm dosyaları, notları, parolaları ve tarayıcı oturumlarını uçtan uca şifreleyen bağımsız masaüstü ortamı.</p>
+      </div>
+
+      <section id="nedir">
+        <h2>1. KasaOS Nedir?</h2>
+        <p>KasaOS, kriptografik anahtar türetme (<strong>Argon2id</strong>) ve parça bazlı şifreleme (<strong>AES-256-GCM + HKDF-SHA256</strong>) kullanır. Başlatıcı ve ana parolanız olmadan kasa klasöründe tek bir dosya adı veya içeriği görünmez.</p>
+        <div class="cards">
+          <div class="card">
+            <strong>Sıfır Açık Veri</strong>
+            <span>Tüm indeks ve dosyalar şifreli <code>.vblob</code> parçaları olarak tutulur.</span>
+          </div>
+          <div class="card">
+            <strong>Şifreli Tarayıcı Oturumu</strong>
+            <span>Tarayıcı çerezleri ve oturumları kilitlenirken şifrelenip kasanın içine gömülür.</span>
+          </div>
+          <div class="card">
+            <strong>2FA &amp; Kurtarma Anahtarı</strong>
+            <span>İsteğe bağlı <code>.kkey</code> anahtar dosyası ve 256-bit kurtarma anahtarı destekler.</span>
+          </div>
+        </div>
+      </section>
+
+      <section id="kurulum">
+        <h2>2. Tam Çevrimdışı Kurulum</h2>
+        <ol>
+          <li><strong>KasaOS-Kurulum.exe</strong> paketini çalıştırın.</li>
+          <li>Dahili Electron çalıştırma motoru paketin içinde gelir — hedef bilgisayarda <strong>Node.js, npm, internet bağlantısı veya yönetici şifresi gerekmez</strong>.</li>
+          <li>Kurulum sonrası Masaüstü veya Başlat Menüsü altındaki <strong>KasaOS</strong> kısayolundan başlatın.</li>
+        </ol>
+      </section>
+
+      <section id="olusturma">
+        <h2>3. Yeni Kasa Oluşturma &amp; Mevcut Kasayı Açma</h2>
+        <ul>
+          <li><strong>Yeni Kasa Oluştur:</strong> Kilit ekranında boş bir klasör (ör. <code>E:\Kasa</code>) seçip parolanızı belirleyin. İsterseniz ek güvenlik için <code>.kkey</code> anahtar dosyası üretin.</li>
+          <li><strong>Mevcut Kasayı Aç:</strong> Daha önce oluşturduğunuz kasa klasörünü (<code>vault.header.json</code> içeren klasör) seçip parolanızı girin.</li>
+        </ul>
+      </section>
+
+      <section id="uygulamalar">
+        <h2>4. Yerleşik Uygulamalar &amp; Kısayollar</h2>
+        <p>Şifreli Dosya Gezgini, Güvenli Tarayıcı, Not &amp; Kod Stüdyosu, Parola Kasası, Fotoğraf &amp; Medya Görüntüleyici, Çizim, Terminal ve Ayarlar doğrudan hazır gelir.</p>
+        <table>
+          <tr><th>Kısayol</th><th>İşlev</th></tr>
+          <tr><td><kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>L</kbd></td><td><strong>Panik Kilit:</strong> Oturumu şifreleyip anında kilitler</td></tr>
+          <tr><td><kbd>Ctrl</kbd> + <kbd>Space</kbd></td><td><strong>Genel Arama:</strong> Dosya, parola, yer imi ve uygulama ara</td></tr>
+          <tr><td><kbd>Alt</kbd> + <kbd>←</kbd> / <kbd>→</kbd></td><td>Aktif pencereyi sola veya sağa yasla</td></tr>
+          <tr><td><kbd>Ctrl</kbd> + <kbd>S</kbd></td><td>Not &amp; Kod Stüdyosu'nda şifreli kaydet</td></tr>
+        </table>
+      </section>
+
+      <section id="tasima">
+        <h2>5. Başka Bilgisayarda Kullanım (Taşıma Rehberi)</h2>
+        <table>
+          <tr><th>Senaryo</th><th>Yanınıza Alacaklarınız</th><th>Sonuç</th></tr>
+          <tr>
+            <td><strong>Sıfırdan yeni kullanım</strong></td>
+            <td>Yalnızca <code>KasaOS-Kurulum.exe</code></td>
+            <td>Yeni bilgisayarda boş ve temiz yeni bir şifreli kasa oluşturursunuz.</td>
+          </tr>
+          <tr>
+            <td><strong>Mevcut dosyalarınızla taşıma</strong></td>
+            <td><code>KasaOS-Kurulum.exe</code> + <code>E:\Kasa</code> klasörü</td>
+            <td>Tüm dosyalarınız, parolalarınız ve tarayıcı oturumlarınız aynen açılır.</td>
+          </tr>
+        </table>
+        <div class="alert alert-ok">
+          <strong>Önemli:</strong> Kasa klasörünü (<code>E:\Kasa</code>) yanınıza almasanız bile <code>KasaOS-Kurulum.exe</code> yeni bilgisayarda sorunsuz kurulup çalışır; yalnızca sıfırdan yeni kasa oluşturursunuz.
+        </div>
+      </section>
+
+      <section id="gizlilik">
+        <h2>6. Hayalet Mod &amp; Geçici İz Temizliği</h2>
+        <ul>
+          <li>KasaOS açıkken geçici çalışma önbelleğini <code>%TEMP%\kasaos-live-*</code> altında tutar; kilitlendiğinde ve çıkışta bellekten ve diskten temizler.</li>
+          <li><strong>👻 Hayalet Mod:</strong> Başkasının bilgisayarında kasa konumunuzun <code>%APPDATA%\KasaOS-Launcher</code> içine kaydedilmemesi için kilit ekranında işaretleyin.</li>
+        </ul>
+      </section>
+
+      <footer>KasaOS • Çevrimdışı Kullanım Kılavuzu</footer>
+    </main>
+  </div>
+</body>
+</html>

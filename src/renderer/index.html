@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' kasa-media: data: blob:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' kasa-media: data: blob:; media-src 'self' kasa-media: data: blob:; frame-src 'self' kasa-media: blob:;" />
+  <title>KasaOS — Şifreli Sanal Masaüstü</title>
+  <link rel="stylesheet" href="styles/theme.css" />
+  <link rel="stylesheet" href="styles/lockscreen.css" />
+  <link rel="stylesheet" href="styles/desktop.css" />
+  <link rel="stylesheet" href="styles/apps.css" />
+</head>
+<body class="theme-midnight">
+  <!-- Lock Screen & Setup Wizard -->
+  <section id="lockscreen" class="lockscreen-overlay"></section>
+
+  <!-- Desktop Environment -->
+  <main id="desktop-shell" class="desktop-shell hidden" data-wallpaper="aurora">
+    <div id="desktop-wallpaper-layer" class="desktop-wallpaper-layer"></div>
+
+    <!-- Desktop Icons & Widgets -->
+    <div id="desktop-stage" class="desktop-stage">
+      <div id="desktop-icons" class="desktop-icons"></div>
+      <div id="desktop-widgets" class="desktop-widgets"></div>
+    </div>
+
+    <!-- Drag-and-Drop Overlay -->
+    <div id="drop-overlay" class="drop-overlay hidden">
+      <div class="drop-box">
+        <div class="drop-icon">🔐</div>
+        <div class="drop-title">Şifreli Kasaya Aktar</div>
+        <div class="drop-sub">Bırakılan dosya ve klasörler AES-256-GCM ile şifrelenerek /Masaüstü dizinine kaydedilir.</div>
+      </div>
+    </div>
+
+    <!-- Windows Container -->
+    <div id="windows-layer" class="windows-layer"></div>
+
+    <!-- Start Menu & Global Search -->
+    <div id="start-menu" class="start-menu hidden"></div>
+    <div id="global-search-modal" class="global-search-modal hidden"></div>
+    <div id="calendar-flyout" class="flyout-panel hidden"></div>
+    <div id="system-flyout" class="flyout-panel hidden"></div>
+    <div id="context-menu" class="context-menu hidden"></div>
+
+    <!-- Toast Container -->
+    <div id="toast-container" class="toast-container"></div>
+
+    <!-- Taskbar -->
+    <footer id="taskbar" class="taskbar">
+      <div class="taskbar-left">
+        <button id="btn-start" class="tb-btn tb-start" title="Başlat Menüsü">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="3" y="3" width="8" height="8" rx="1.5"/>
+            <rect x="13" y="3" width="8" height="8" rx="1.5"/>
+            <rect x="3" y="13" width="8" height="8" rx="1.5"/>
+            <rect x="13" y="13" width="8" height="8" rx="1.5"/>
+          </svg>
+          <span>Başlat</span>
+        </button>
+        <button id="btn-global-search" class="tb-search-pill" title="Genel Arama (Ctrl+Space)">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+          </svg>
+          <span>Ara... (Ctrl+Space)</span>
+        </button>
+      </div>
+
+      <div id="taskbar-apps" class="taskbar-apps"></div>
+
+      <div class="taskbar-right">
+        <button id="tb-session-btn" class="tb-chip" title="Tarayıcı Oturumunu Şimdi Şifrele">
+          <span class="dot dot-green"></span>
+          <span id="tb-session-label">Oturum Hazır</span>
+        </button>
+        <button id="tb-privacy-btn" class="tb-icon-btn" title="Ekran Görüntüsü Koruması">🛡️</button>
+        <button id="tb-sys-btn" class="tb-icon-btn" title="Sistem & Kasa Durumu">📊</button>
+        <button id="tb-clip-btn" class="tb-icon-btn" title="Şifreli Pano">📋</button>
+        <button id="tb-lock-btn" class="tb-lock-btn" title="Panik Kilit (Ctrl+Shift+L)">🔒 Kilitle</button>
+        <button id="tb-clock-btn" class="tb-clock-btn">
+          <span id="tb-time">00:00</span>
+          <span id="tb-date">01.01.2026</span>
+        </button>
+      </div>
+    </footer>
+  </main>
+
+  <!-- Core Scripts -->
+  <script src="js/state.js"></script>
+  <script src="js/app-registry.js"></script>
+  <script src="js/window-manager.js"></script>
+  <script src="js/lockscreen.js"></script>
+  <script src="js/desktop.js"></script>
+
+  <!-- Built-in Applications -->
+  <script src="js/apps/browser.js"></script>
+  <script src="js/apps/explorer.js"></script>
+  <script src="js/apps/studio.js"></script>
+  <script src="js/apps/media.js"></script>
+  <script src="js/apps/photos.js"></script>
+  <script src="js/apps/docs.js"></script>
+  <script src="js/apps/terminal.js"></script>
+  <script src="js/apps/passvault.js"></script>
+  <script src="js/apps/paint.js"></script>
+  <script src="js/apps/monitor.js"></script>
+  <script src="js/apps/utilities.js"></script>
+  <script src="js/apps/settings.js"></script>
+
+  <script src="js/boot.js"></script>
+</body>
+</html>

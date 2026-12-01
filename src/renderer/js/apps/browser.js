@@ -21,7 +21,10 @@
     const webviews = new Map(); // tabId -> <webview>
 
     function persistBrowserState() {
-      State.saveSection('browser', JSON.parse(JSON.stringify(bState))).catch(() => {});
+      const clean = JSON.parse(JSON.stringify(bState));
+      clean.tabs = (clean.tabs || []).filter((t) => !t.incognito);
+      if (clean.tabs.length === 0) clean.tabs = [{ id: 'tab-home', title: 'Yeni Sekme', url: 'kasa://home' }];
+      State.saveSection('browser', clean).catch(() => {});
     }
 
     function normalizeUrl(raw) {
@@ -45,6 +48,7 @@
           <button class="btn btn-sm" id="br-reload" title="Yenile">↻</button>
           <button class="btn btn-sm" id="br-home" title="Ana Sayfa">🏠</button>
           <input type="text" id="br-url" style="flex:1" placeholder="Web adresi girin veya Google'da arayın..." />
+          <button class="btn btn-sm" id="br-passfill" title="Bu site için kayıtlı şifreleri göster">🔑</button>
           <button class="btn btn-sm" id="br-bm-toggle" title="Yer İmlerine Ekle">⭐</button>
           <button class="btn btn-sm" id="br-adblock" title="Reklam & İzleyici Engelleyici">🛡️</button>
           <button class="btn btn-sm" id="br-history-btn" title="Geçmiş">🕒</button>
@@ -64,6 +68,34 @@
     const viewport = container.querySelector('#br-viewport');
     const homeView = container.querySelector('#br-home-view');
     const adblockBtn = container.querySelector('#br-adblock');
+
+    container.querySelector('#br-passfill').onclick = () => {
+      const cur = activeTab();
+      let host = '';
+      try { host = new URL(cur.url).hostname.replace(/^www\./, '').toLowerCase(); } catch {}
+      const list = (State.vault.passwords || []).filter((p) => {
+        if (!host) return true;
+        return (p.url || '').toLowerCase().includes(host) || (p.title || '').toLowerCase().includes(host.split('.')[0]);
+      });
+      if (list.length === 0) {
+        window.KasaOS.showToast(host ? `${host} için kayıtlı şifre yok.` : 'Şifre kasası boş.', 'info');
+        return;
+      }
+      const pick = list[0];
+      window.kasaAPI.clipboard.set(pick.password || '', 20);
+      window.KasaOS.showToast(`🔑 ${pick.title} (${pick.username}) parolası kopyalandı (20 sn sonra silinir).`, 'success');
+    };
+
+    const adCountTimer = setInterval(async () => {
+      try {
+        const r = await window.kasaAPI.browser.getBlockedCount();
+        if (bState.adBlockEnabled && r && r.count > 0) {
+          adblockBtn.textContent = `🛡️ Engellenen: ${r.count}`;
+        }
+      } catch {}
+    }, 4000);
+    const prevDestroy = win.onDestroy;
+    win.onDestroy = () => { clearInterval(adCountTimer); if (prevDestroy) prevDestroy(); };
 
     function updateAdblockBtn() {
       adblockBtn.style.background = bState.adBlockEnabled ? 'var(--accent-soft)' : '';
@@ -130,7 +162,7 @@
 
       const wv = document.createElement('webview');
       wv.className = 'browser-webview hidden';
-      wv.setAttribute('partition', partition);
+      wv.setAttribute('partition', tab.incognito ? `temp-kasa-ghost-${tab.id}` : partition);
       wv.setAttribute('allowpopups', '');
       wv.src = tab.url;
 
@@ -209,20 +241,29 @@
       addBtn.style.marginBottom = '4px';
       addBtn.onclick = () => openNewTab('kasa://home');
       tabsEl.appendChild(addBtn);
+
+      const ghostBtn = document.createElement('button');
+      ghostBtn.className = 'btn btn-sm';
+      ghostBtn.textContent = '👻';
+      ghostBtn.title = 'Hayalet Sekme (Kapanınca çerez ve geçmiş sıfırlanır)';
+      ghostBtn.style.marginBottom = '4px';
+      ghostBtn.onclick = () => openNewTab('https://duckduckgo.com', true);
+      tabsEl.appendChild(ghostBtn);
     }
 
-    function openNewTab(url = 'kasa://home') {
+    function openNewTab(url = 'kasa://home', incognito = false) {
       const normalized = normalizeUrl(url);
       const tab = {
         id: 'tab-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5),
-        title: normalized === 'kasa://home' ? 'Yeni Sekme' : normalized,
-        url: normalized
+        title: incognito ? '👻 Hayalet Sekme' : (normalized === 'kasa://home' ? 'Yeni Sekme' : normalized),
+        url: normalized,
+        incognito
       };
       bState.tabs.push(tab);
       bState.activeTabId = tab.id;
       renderTabs();
       syncViewport();
-      persistBrowserState();
+      if (!incognito) persistBrowserState();
     }
 
     function closeTab(tabId) {

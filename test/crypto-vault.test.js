@@ -146,7 +146,38 @@ async function runTests() {
   const totp = ce.generateTOTP('JBSWY3DPEHPK3PXP');
   assert.match(totp.code, /^\d{6}$/, 'TOTP must be 6 digits');
 
-  console.log('10) Testing Crypto-Shred vault destruction (destroyVault)...');
+  console.log('10) Testing Decoy Vault (Plausible Deniability) isolation...');
+  vm.setupDecoyVault({ decoyPassword: 'DecoyPassword#99', decoyName: 'Market Listesi' });
+  vm.lockVault();
+  const decoyState = vm.unlockVault({ vaultDir, password: 'DecoyPassword#99', keyfilePath: kfPath });
+  assert.strictEqual(decoyState.isDecoy, true, 'Decoy password must open decoy session');
+  assert.strictEqual(decoyState.hasDecoy, false, 'Decoy session must not expose hasDecoy');
+  assert.strictEqual(decoyState.vaultName, 'Market Listesi');
+  vm.lockVault();
+  const realAgain = vm.unlockVault({ vaultDir, password: 'NewMasterPassword#2026', keyfilePath: kfPath });
+  assert.strictEqual(realAgain.isDecoy, false, 'Master password must open real vault');
+  assert.strictEqual(realAgain.hasDecoy, true);
+
+  console.log('11) Testing standalone .kasa encrypted share package round-trip...');
+  const hostSrc = path.join(tmpRoot, 'secret-doc.txt');
+  const pkgOut = path.join(tmpRoot, 'secret-doc.txt.kasa');
+  fs.writeFileSync(hostSrc, 'Gizli sozlesme metni 2026', 'utf8');
+  const pkgRes = vm.encryptHostFileToPackage({ sourcePath: hostSrc, destPath: pkgOut, sharePassword: 'SharePass!77' });
+  assert.strictEqual(pkgRes.ok, true);
+  assert.throws(
+    () => vm.importEncryptedPackage({ packagePath: pkgOut, sharePassword: 'WrongSharePass' }),
+    /hatalı/i
+  );
+  const importedNode = vm.importEncryptedPackage({ packagePath: pkgOut, sharePassword: 'SharePass!77', targetFolderId: 'downloads' });
+  assert.strictEqual(vm.readFileText(importedNode.id), 'Gizli sozlesme metni 2026');
+
+  console.log('12) Testing 3-Pass Host File Crypto-Shredder...');
+  const shredRes = vm.shredHostFiles([hostSrc, pkgOut]);
+  assert.strictEqual(shredRes.count, 2);
+  assert.strictEqual(fs.existsSync(hostSrc), false);
+  assert.strictEqual(fs.existsSync(pkgOut), false);
+
+  console.log('13) Testing Crypto-Shred vault destruction (destroyVault)...');
   assert.throws(
     () => vm.destroyVault({ password: 'WrongPassword!', keyfilePath: kfPath }),
     /doğrulanamadı/i

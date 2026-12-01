@@ -2,8 +2,8 @@
 [Setup]
 AppId={{A94F1C32-4E81-47C5-8E77-5C6A812D9022}
 AppName=KasaOS — Şifreli Sanal Masaüstü
-AppVerName=KasaOS 1.0.0
-AppVersion=1.0.0
+AppVerName=KasaOS 2.0.0
+AppVersion=2.0.0
 AppPublisher=Erol Dizdar
 AppPublisherURL=https://www.eroldizdar.tr
 AppSupportURL=https://github.com/edizdar/KasaOS

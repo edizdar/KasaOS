@@ -1,6 +1,6 @@
 {
   "name": "kasaos",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "description": "Şifreli Sanal Masaüstü (Argon2id + AES-256-GCM)",
   "main": "src/main/main.js",
   "author": "Erol Dizdar <https://www.eroldizdar.tr>",

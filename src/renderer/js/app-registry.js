@@ -67,6 +67,14 @@ window.KasaOS = window.KasaOS || {};
       desktop: true,
       pinned: true
     },
+    privacy: {
+      id: 'privacy',
+      title: 'Gizlilik Araçları',
+      icon: '🛡️',
+      defaultSize: { width: 900, height: 610 },
+      desktop: true,
+      pinned: true
+    },
     paint: {
       id: 'paint',
       title: 'Çizim Stüdyosu',

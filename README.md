@@ -21,7 +21,8 @@
   - **Şifreleme:** İndeks (`vault.index.enc`), dosya içerikleri (`blobs/<uuid>.vblob`, 1 MiB parçalı AES-256-GCM + AAD) ve tarayıcı oturumları (`browser-session.enc`, `cookies-jar.enc`) ayrı **HKDF-SHA256** alt anahtarlarıyla korunur.
   - **Sıfır Açık Veri:** Depolama dizininde düz metin dosya adı veya içerik bırakılmaz.
 - **Kalıcı Şifreli Oturum:** Dahili Güvenli Tarayıcı'daki oturumlarınız (Google, YouTube, WhatsApp Web, GitHub vb.) her kilitleme ve çıkışta şifrelenerek kasaya kaydedilir; geçici çalışma dizini bellekten ve diskten temizlenir.
-- **Dahili Uygulamalar:** Dosya Yöneticisi, Güvenli Tarayıcı, Parola Kasası, Not & Kod Stüdyosu, Belgeler, Medya & Fotoğraf Görüntüleyici, Paint, Sistem Monitörü, Terminal ve Araçlar.
+- **Dahili Uygulamalar:** Dosya Yöneticisi (Windows uygulamalarıyla açıp otomatik geri şifreleme), **Gizlilik Araçları** (EXIF/GPS temizleyici, kimlik/belge filigranı, `.kasa` şifreli dosya paylaşım paketi, 3 geçişli dosya öğütücü), Güvenli Tarayıcı (👻 Hayalet Sekme + canlı reklam/izleyici sayacı + hızlı şifre kopyalama), Parola Kasası & 2FA (Chrome/Edge CSV içe aktarma + parola sağlık denetimi), Not & Kod Stüdyosu, Belgeler, Medya & Fotoğraf Görüntüleyici, Paint, Sistem Monitörü, Terminal ve Araçlar.
+- **Tuzak Parola (Sahte Kasa — Plausible Deniability):** Aynı kasa klasöründe baskı altında masum bir sahte masaüstü açan bağımsız tuzak parola desteği.
 - **Panik Kilit:** `Ctrl + Shift + L` ile oturumu şifreleyip anında kilitleme.
 
 ### Hızlı Kurulum (Önerilen)
@@ -69,7 +70,8 @@ Ayrıntılı kullanım ve başka bilgisayara taşıma rehberi için [KULLANIM-RE
   - **Authenticated Encryption:** Vault index (`vault.index.enc`), chunked file blobs (`blobs/<uuid>.vblob`, 1 MiB AES-256-GCM + AAD), and browser sessions (`browser-session.enc`, `cookies-jar.enc`) each use distinct **HKDF-SHA256** subkeys.
   - **Zero Plaintext on Disk:** No plaintext filenames or file contents are written to the vault folder.
 - **Persistent Encrypted Browser Sessions:** Logged-in sessions in the built-in browser are encrypted back into the vault on lock/exit, and temporary runtime directories are wiped.
-- **Built-in Apps:** Encrypted File Explorer, Secure Browser, Password Vault, Note & Code Studio, Docs, Media & Photo Viewer, Paint, System Monitor, Terminal, and Utilities.
+- **Built-in Apps:** Encrypted File Explorer (with live Windows app bridge & auto re-encryption), **Privacy Tools** (offline EXIF/GPS scrubber, ID/document watermarker, `.kasa` encrypted share packages, 3-pass crypto-shredder), Secure Browser (👻 ephemeral Ghost Tabs + live tracker counter + quick password fill), Password Vault & 2FA (Chrome/Edge CSV import + password health audit), Note & Code Studio, Docs, Media & Photo Viewer, Paint, System Monitor, Terminal, and Utilities.
+- **Decoy Vault (Plausible Deniability):** Optional secondary decoy password opening a separate harmless desktop without revealing the real vault.
 - **Panic Lock:** Press `Ctrl + Shift + L` to encrypt the active session and lock immediately.
 
 ### Quick Install (Recommended)

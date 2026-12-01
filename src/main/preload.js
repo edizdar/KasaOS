@@ -25,7 +25,9 @@ contextBridge.exposeInMainWorld('kasaAPI', {
     regenerateRecovery: () => ipcRenderer.invoke('vault:regenerateRecovery'),
     setHiddenFolder: (hidden) => ipcRenderer.invoke('vault:setHiddenFolder', hidden),
     audit: () => ipcRenderer.invoke('vault:audit'),
-    exportBackup: (destDir) => ipcRenderer.invoke('vault:exportBackup', destDir)
+    exportBackup: (destDir) => ipcRenderer.invoke('vault:exportBackup', destDir),
+    setupDecoy: (payload) => ipcRenderer.invoke('vault:setupDecoy', payload),
+    removeDecoy: () => ipcRenderer.invoke('vault:removeDecoy')
   },
   vfs: {
     listDir: (folderId) => ipcRenderer.invoke('vfs:listDir', folderId),
@@ -64,7 +66,16 @@ contextBridge.exposeInMainWorld('kasaAPI', {
   browser: {
     saveSession: () => ipcRenderer.invoke('browser:saveSession'),
     getSessionStats: () => ipcRenderer.invoke('browser:getSessionStats'),
-    clearSession: () => ipcRenderer.invoke('browser:clearSession')
+    clearSession: () => ipcRenderer.invoke('browser:clearSession'),
+    getBlockedCount: () => ipcRenderer.invoke('browser:getBlockedCount')
+  },
+  pkg: {
+    encryptVaultFile: (payload) => ipcRenderer.invoke('package:encryptVaultFile', payload),
+    encryptHostFile: (payload) => ipcRenderer.invoke('package:encryptHostFile', payload),
+    decryptToVault: (payload) => ipcRenderer.invoke('package:decryptToVault', payload)
+  },
+  security: {
+    shredHostFiles: (filePaths) => ipcRenderer.invoke('security:shredHostFiles', filePaths)
   },
   crypto: {
     totp: (secret) => ipcRenderer.invoke('crypto:totp', secret)

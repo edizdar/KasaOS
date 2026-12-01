@@ -51,6 +51,7 @@ let sessionEpoch = 0;
 let activePartitionName = null;
 let isQuitting = false;
 let lastSessionSavedAt = null;
+let blockedAdCount = 0;
 const configuredPartitions = new Set();
 
 const AD_BLOCK_DOMAINS = [
@@ -62,13 +63,28 @@ const AD_BLOCK_DOMAINS = [
   'facebook.net',
   'connect.facebook.net',
   'analytics.google.com',
+  'googletagmanager.com',
   'scorecardresearch.com',
   'taboola.com',
   'outbrain.com',
   'adnxs.com',
   'criteo.com',
   'pubmatic.com',
-  'rubiconproject.com'
+  'rubiconproject.com',
+  'doubleverify.com',
+  'quantserve.com',
+  'hotjar.com',
+  'mixpanel.com',
+  'segment.io',
+  'ads.twitter.com',
+  'ads.linkedin.com',
+  'mc.yandex.ru',
+  'adform.net',
+  'amazon-adsystem.com',
+  'moatads.com',
+  'chartbeat.com',
+  'newrelic.com',
+  'sentry.io'
 ];
 
 const terminalManager = new TerminalManager(
@@ -118,6 +134,7 @@ function setupPartitionHooks(partitionName) {
         const host = new URL(details.url).hostname.toLowerCase();
         for (const blocked of AD_BLOCK_DOMAINS) {
           if (host === blocked || host.endsWith('.' + blocked)) {
+            blockedAdCount++;
             return callback({ cancel: true });
           }
         }
@@ -174,7 +191,7 @@ function setupPartitionHooks(partitionName) {
 }
 
 async function saveActiveBrowserSession() {
-  if (!vault.unlocked || !activePartitionName) return null;
+  if (!vault.unlocked || !activePartitionName || vault.isDecoy) return null;
   const ses = session.fromPartition(activePartitionName);
   const partDir = getPartitionDir(activePartitionName);
   const result = await sessionVault.saveSessionFromPartition(
@@ -459,14 +476,17 @@ function registerIpcHandlers() {
     }
 
     sessionEpoch++;
+    blockedAdCount = 0;
     activePartitionName = `persist:kasa-browser-${sessionEpoch}`;
     const partDir = getPartitionDir(activePartitionName);
-    const restored = sessionVault.restoreSessionToPartition(
-      vault.vaultDir,
-      vault.dek,
-      vault.header.vaultId,
-      partDir
-    );
+    const restored = vault.isDecoy
+      ? { restoredFiles: 0, cookies: [] }
+      : sessionVault.restoreSessionToPartition(
+          vault.vaultDir,
+          vault.dek,
+          vault.header.vaultId,
+          partDir
+        );
     setupPartitionHooks(activePartitionName);
 
     const ses = session.fromPartition(activePartitionName);
@@ -626,8 +646,15 @@ function registerIpcHandlers() {
     return sessionVault.clearSavedSession(vault.vaultDir);
   });
 
-  // ---- Crypto Utilities (TOTP) ----
+  // ---- Crypto Utilities (TOTP) & Decoy / Packages / Shredder ----
   ipcMain.handle('crypto:totp', (_e, secret) => ce.generateTOTP(secret));
+  ipcMain.handle('vault:setupDecoy', (_e, payload) => vault.setupDecoyVault(payload));
+  ipcMain.handle('vault:removeDecoy', () => vault.removeDecoyVault());
+  ipcMain.handle('package:encryptVaultFile', (_e, payload) => vault.exportEncryptedPackage(payload));
+  ipcMain.handle('package:encryptHostFile', (_e, payload) => vault.encryptHostFileToPackage(payload));
+  ipcMain.handle('package:decryptToVault', (_e, payload) => vault.importEncryptedPackage(payload));
+  ipcMain.handle('security:shredHostFiles', (_e, filePaths) => vault.shredHostFiles(filePaths));
+  ipcMain.handle('browser:getBlockedCount', () => ({ count: blockedAdCount }));
 
   // ---- Windows Terminal ----
   ipcMain.handle('terminal:create', (_e, { shellType, cwd }) => {

@@ -16,6 +16,11 @@
       <div class="app-root">
         <div class="app-toolbar">
           <button class="btn btn-primary btn-sm" id="pv-add">+ Yeni Kayıt</button>
+          <label class="btn btn-sm" style="cursor:pointer" title="Chrome / Edge / Bitwarden CSV içe aktar">
+            📥 CSV İçe Aktar
+            <input type="file" id="pv-csv-in" accept=".csv,text/csv" style="display:none" />
+          </label>
+          <button class="btn btn-sm" id="pv-health" title="Zayıf ve tekrar eden parolaları denetle">🛡️ Sağlık Denetimi</button>
           <input type="text" id="pv-search" style="flex:1" placeholder="Site, kullanıcı adı veya notlarda ara..." />
           <span class="badge">AES-256-GCM + TOTP 2FA</span>
         </div>
@@ -209,6 +214,84 @@
       selectedId = id;
       renderList();
       renderDetail(true);
+    };
+
+    function parseCsvLine(line) {
+      const out = [];
+      let cur = '', inQ = false;
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (ch === '"') {
+          if (inQ && line[i + 1] === '"') { cur += '"'; i++; }
+          else inQ = !inQ;
+        } else if (ch === ',' && !inQ) {
+          out.push(cur); cur = '';
+        } else cur += ch;
+      }
+      out.push(cur);
+      return out;
+    }
+
+    container.querySelector('#pv-csv-in').onchange = (e) => {
+      const f = e.target.files?.[0];
+      if (!f) return;
+      const reader = new FileReader();
+      reader.onload = async () => {
+        const lines = String(reader.result || '').split(/\r?\n/).filter((l) => l.trim());
+        if (lines.length < 2) return window.KasaOS.showToast('CSV dosyası boş veya geçersiz.', 'warning');
+        const cols = parseCsvLine(lines[0]).map((c) => c.trim().toLowerCase());
+        const iName = cols.findIndex((c) => c === 'name' || c === 'title' || c.includes('site'));
+        const iUrl = cols.findIndex((c) => c === 'url' || c.includes('uri'));
+        const iUser = cols.findIndex((c) => c.includes('user') || c.includes('login'));
+        const iPass = cols.findIndex((c) => c.includes('pass'));
+        const imported = [];
+        for (let r = 1; r < lines.length; r++) {
+          const vals = parseCsvLine(lines[r]);
+          const pw = iPass >= 0 ? (vals[iPass] || '') : '';
+          const url = iUrl >= 0 ? (vals[iUrl] || '') : '';
+          const title = (iName >= 0 && vals[iName]) ? vals[iName] : (url ? url.replace(/^https?:\/\//, '').split('/')[0] : `Kayıt ${r}`);
+          const username = iUser >= 0 ? (vals[iUser] || '') : '';
+          if (!pw && !username) continue;
+          imported.push({
+            id: 'pw-' + Date.now() + '-' + r,
+            title, url, username, password: pw, totpSecret: '', notes: 'CSV içe aktarıldı',
+            updatedAt: new Date().toISOString()
+          });
+        }
+        if (imported.length === 0) return window.KasaOS.showToast('Aktarılacak geçerli parola bulunamadı.', 'warning');
+        const next = [...imported, ...(State.vault.passwords || [])];
+        await State.saveSection('passwords', next);
+        selectedId = imported[0].id;
+        renderList();
+        renderDetail(false);
+        window.KasaOS.showToast(`${imported.length} parola şifreli kasaya aktarıldı!`, 'success');
+      };
+      reader.readAsText(f, 'utf-8');
+      e.target.value = '';
+    };
+
+    container.querySelector('#pv-health').onclick = () => {
+      const items = State.vault.passwords || [];
+      const weak = items.filter((p) => !p.password || p.password.length < 10);
+      const map = new Map();
+      for (const p of items) {
+        if (!p.password) continue;
+        map.set(p.password, (map.get(p.password) || 0) + 1);
+      }
+      const reused = items.filter((p) => p.password && map.get(p.password) > 1);
+      const with2fa = items.filter((p) => Boolean(p.totpSecret)).length;
+      detailEl.innerHTML = `
+        <div class="card-box" style="display:flex;flex-direction:column;gap:12px">
+          <h3>🛡️ Parola Sağlık & Güvenlik Raporu</h3>
+          <div class="grid-3">
+            <div class="card-box"><strong>Toplam Kayıt</strong><div style="font-size:22px;margin-top:4px">${items.length}</div></div>
+            <div class="card-box" style="border-color:${weak.length ? 'var(--danger)' : 'var(--accent)'}"><strong>Zayıf (&lt;10 krk)</strong><div style="font-size:22px;margin-top:4px;color:${weak.length ? '#fca5a5' : '#6ee7b7'}">${weak.length}</div></div>
+            <div class="card-box" style="border-color:${reused.length ? '#f59e0b' : 'var(--accent)'}"><strong>Tekrar Kullanılan</strong><div style="font-size:22px;margin-top:4px;color:${reused.length ? '#fcd34d' : '#6ee7b7'}">${reused.length}</div></div>
+          </div>
+          <div style="font-size:12.5px;color:var(--text-secondary)">2FA (TOTP) korumalı hesap sayısı: <strong>${with2fa} / ${items.length}</strong></div>
+          ${weak.length ? `<div><strong>Zayıf Parolalar:</strong> ${weak.map((x) => esc(x.title)).join(', ')}</div>` : ''}
+          ${reused.length ? `<div><strong>Aynı Parolayı Paylaşanlar:</strong> ${reused.map((x) => esc(x.title)).join(', ')}</div>` : ''}
+        </div>`;
     };
 
     searchEl.addEventListener('input', renderList);

@@ -81,6 +81,23 @@
             <div id="set-audit-out" class="hidden" style="margin-top:12px"></div>
           </div>
 
+          ${!v.isDecoy ? `
+          <div class="card-box">
+            <h3>🎭 Tuzak Parola (Sahte Kasa — Plausible Deniability)</h3>
+            <p style="font-size:12.5px;color:var(--text-secondary);margin-top:6px;line-height:1.5">
+              Kilit ekranına <strong>asıl parolanızı</strong> girdiğinizde gerçek kasanız açılır; baskı altında <strong>tuzak parolanızı</strong> girdiğinizde içinde yalnızca sıradan notlar bulunan sahte bir masaüstü açılır ve gerçek kasanız gizli kalır.
+            </p>
+            <div style="margin-top:8px;font-size:12.5px">Durum: <strong>${v.hasDecoy ? '✅ Tuzak Kasa Aktif' : '⚪ Tanımlı Değil'}</strong></div>
+            <div class="grid-2" style="margin-top:10px">
+              <div class="form-group"><label>Sahte Kasa Adı</label><input id="decoy-name" value="Günlük Notlar" /></div>
+              <div class="form-group"><label>Tuzak Parola (En az 6 karakter, ana paroladan farklı)</label><input type="password" id="decoy-pw" /></div>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <button class="btn btn-primary btn-sm" id="set-save-decoy">🎭 Tuzak Kasayı Oluştur / Güncelle</button>
+              ${v.hasDecoy ? '<button class="btn btn-danger btn-sm" id="set-del-decoy">🗑️ Tuzak Kasayı Kaldır</button>' : ''}
+            </div>
+          </div>` : ''}
+
           <div class="card-box" style="border-color:rgba(239,68,68,0.55);background:rgba(239,68,68,0.07)">
             <h3 style="color:#fca5a5">🔥 Tehlikeli Bölge — Kasayı İz Bırakmadan İmha Et</h3>
             <p style="font-size:12.5px;color:var(--text-secondary);margin-top:6px;line-height:1.5">
@@ -97,7 +114,7 @@
           <div class="card-box">
             <h3>ℹ️ Hakkında</h3>
             <p style="font-size:13px;color:var(--text-secondary);margin-top:8px;line-height:1.7">
-              <strong>KasaOS v1.0.0</strong> — Şifreli Sanal Masaüstü (Argon2id + AES-256-GCM)<br/>
+              <strong>KasaOS v2.0.0</strong> — Şifreli Sanal Masaüstü (Argon2id + AES-256-GCM)<br/>
               <strong>Geliştirici:</strong> Erol Dizdar<br/>
               <strong>Web:</strong> <a href="https://www.eroldizdar.tr" target="_blank" rel="noopener" style="color:var(--accent)">https://www.eroldizdar.tr</a><br/>
               <strong>GitHub:</strong> <a href="https://github.com/edizdar/KasaOS" target="_blank" rel="noopener" style="color:var(--accent)">https://github.com/edizdar/KasaOS</a>
@@ -189,6 +206,35 @@
         window.KasaOS.showToast('Kayıtlı tarayıcı oturumu sıfırlandı.', 'info');
       }
     };
+
+    const saveDecoyBtn = container.querySelector('#set-save-decoy');
+    if (saveDecoyBtn) {
+      saveDecoyBtn.onclick = async () => {
+        const decoyPassword = container.querySelector('#decoy-pw').value;
+        const decoyName = container.querySelector('#decoy-name').value.trim() || 'Günlük Notlar';
+        if (decoyPassword.length < 6) {
+          return window.KasaOS.showToast('Tuzak parola en az 6 karakter olmalıdır.', 'warn');
+        }
+        try {
+          await window.kasaAPI.vault.setupDecoy({ decoyPassword, decoyName });
+          State.vault.hasDecoy = true;
+          container.querySelector('#decoy-pw').value = '';
+          window.KasaOS.showToast('Tuzak kasa başarıyla oluşturuldu! Kilit ekranında tuzak parolayı girerek test edebilirsiniz.', 'success');
+        } catch (err) {
+          window.KasaOS.showToast(err.message, 'error');
+        }
+      };
+    }
+
+    const delDecoyBtn = container.querySelector('#set-del-decoy');
+    if (delDecoyBtn) {
+      delDecoyBtn.onclick = async () => {
+        if (!confirm('Tuzak kasa kalıcı olarak kaldırılsın mı?')) return;
+        await window.kasaAPI.vault.removeDecoy();
+        State.vault.hasDecoy = false;
+        window.KasaOS.showToast('Tuzak kasa kaldırıldı.', 'info');
+      };
+    }
 
     container.querySelector('#btn-destroy-vault').onclick = async () => {
       const pw = container.querySelector('#destroy-pw').value;

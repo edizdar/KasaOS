@@ -1,10 +1,12 @@
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
+const zlib = require('zlib');
 const { execFileSync } = require('child_process');
 const ce = require('./crypto-engine');
 
 const CANARY_PLAINTEXT = 'KASAOS_VERIFIED_CANARY_V1';
+const PKG_MAGIC = Buffer.from('KPKG1\0', 'ascii');
 
 const MIME_MAP = {
   '.txt': 'text/plain; charset=utf-8',
@@ -57,6 +59,8 @@ class VaultManager {
   constructor(ephemeralTempRoot = null) {
     this.ephemeralTempRoot = ephemeralTempRoot;
     this.unlocked = false;
+    this.isDecoy = false;
+    this.activeVaultId = null;
     this.vaultDir = null;
     this.header = null;
     this.dek = null;
@@ -82,12 +86,14 @@ class VaultManager {
     return path.join(vaultDir, 'vault.header.json');
   }
 
-  getIndexPath(vaultDir) {
-    return path.join(vaultDir, 'vault.index.enc');
+  getIndexPath(vaultDir, forceDecoy = null) {
+    const decoy = forceDecoy !== null ? forceDecoy : this.isDecoy;
+    return path.join(vaultDir, decoy ? 'vault.decoy.enc' : 'vault.index.enc');
   }
 
-  getIndexBackupPath(vaultDir) {
-    return path.join(vaultDir, 'vault.index.bak.enc');
+  getIndexBackupPath(vaultDir, forceDecoy = null) {
+    const decoy = forceDecoy !== null ? forceDecoy : this.isDecoy;
+    return path.join(vaultDir, decoy ? 'vault.decoy.bak.enc' : 'vault.index.bak.enc');
   }
 
   getBlobsDir(vaultDir) {
@@ -127,7 +133,8 @@ class VaultManager {
     this.requireUnlocked();
     this.index.updatedAt = new Date().toISOString();
     const jsonBuf = Buffer.from(JSON.stringify(this.index), 'utf8');
-    const encrypted = ce.encryptBinary(jsonBuf, this.indexKey, this.header.vaultId);
+    const aadId = this.activeVaultId || this.header.vaultId;
+    const encrypted = ce.encryptBinary(jsonBuf, this.indexKey, aadId);
     const primary = this.getIndexPath(this.vaultDir);
     const backup = this.getIndexBackupPath(this.vaultDir);
     if (fs.existsSync(primary)) {
@@ -330,6 +337,8 @@ Windows Gezgini ile kasa klasörüne bakan hiç kimse dosya adlarını, klasör 
     this.dek = dek;
     this.indexKey = ce.deriveSubkey(dek, 'kasaos-index-v1');
     this.fileKey = ce.deriveSubkey(dek, 'kasaos-file-v1');
+    this.isDecoy = false;
+    this.activeVaultId = vaultId;
     this.unlocked = true;
 
     this._writeHeader();
@@ -363,6 +372,8 @@ Windows Gezgini ile kasa klasörüne bakan hiç kimse dosya adlarını, klasör 
 
     const header = JSON.parse(fs.readFileSync(this.getHeaderPath(vaultDir), 'utf8'));
     let dek = null;
+    let openedAsDecoy = false;
+    let activeVaultId = header.vaultId;
 
     try {
       if (recoveryKey && recoveryKey.trim()) {
@@ -375,6 +386,10 @@ Windows Gezgini ile kasa klasörüne bakan hiç kimse dosya adlarını, klasör 
           dek = ce.decryptBuffer(header.recoveryWrappedDEK.wrapped, recKek, `${header.vaultId}:recovery`);
         } finally {
           recKek.fill(0);
+        }
+        const canaryOut = ce.decryptBuffer(header.canary, dek, `${header.vaultId}:canary`).toString('utf8');
+        if (canaryOut !== CANARY_PLAINTEXT) {
+          throw new Error('Kasa doğrulama imzası uyuşmuyor.');
         }
       } else {
         if (!password) {
@@ -391,16 +406,33 @@ Windows Gezgini ile kasa klasörüne bakan hiç kimse dosya adlarını, klasör 
         const kek = ce.deriveKEK(password, saltBuf, header.kdf || {}, keyfileBuf);
         try {
           dek = ce.decryptBuffer(header.wrappedDEK, kek, `${header.vaultId}:dek`);
+          const canaryOut = ce.decryptBuffer(header.canary, dek, `${header.vaultId}:canary`).toString('utf8');
+          if (canaryOut !== CANARY_PLAINTEXT) {
+            throw new Error('Kasa doğrulama imzası uyuşmuyor.');
+          }
+        } catch (primaryAuthErr) {
+          if (dek) { dek.fill(0); dek = null; }
+          if (header.decoy && header.decoy.wrappedDEK && header.decoy.vaultId) {
+            const dSalt = Buffer.from(header.decoy.salt, 'hex');
+            const dKek = ce.deriveKEK(password, dSalt, header.decoy.kdf || {}, null);
+            try {
+              dek = ce.decryptBuffer(header.decoy.wrappedDEK, dKek, `${header.decoy.vaultId}:dek`);
+              const dCanary = ce.decryptBuffer(header.decoy.canary, dek, `${header.decoy.vaultId}:canary`).toString('utf8');
+              if (dCanary !== CANARY_PLAINTEXT) {
+                throw new Error('Tuzak imza uyuşmuyor.');
+              }
+              openedAsDecoy = true;
+              activeVaultId = header.decoy.vaultId;
+            } finally {
+              dKek.fill(0);
+            }
+          } else {
+            throw primaryAuthErr;
+          }
         } finally {
           kek.fill(0);
           if (keyfileBuf) keyfileBuf.fill(0);
         }
-      }
-
-      // Verify canary
-      const canaryOut = ce.decryptBuffer(header.canary, dek, `${header.vaultId}:canary`).toString('utf8');
-      if (canaryOut !== CANARY_PLAINTEXT) {
-        throw new Error('Kasa doğrulama imzası uyuşmuyor.');
       }
     } catch (err) {
       if (dek) dek.fill(0);
@@ -427,15 +459,15 @@ Windows Gezgini ile kasa klasörüne bakan hiç kimse dosya adlarını, klasör 
     const fileKey = ce.deriveSubkey(dek, 'kasaos-file-v1');
 
     let indexObj;
-    const primary = this.getIndexPath(vaultDir);
-    const backup = this.getIndexBackupPath(vaultDir);
+    const primary = this.getIndexPath(vaultDir, openedAsDecoy);
+    const backup = this.getIndexBackupPath(vaultDir, openedAsDecoy);
     try {
       const encIndex = fs.readFileSync(primary);
-      indexObj = JSON.parse(ce.decryptBinary(encIndex, indexKey, header.vaultId).toString('utf8'));
+      indexObj = JSON.parse(ce.decryptBinary(encIndex, indexKey, activeVaultId).toString('utf8'));
     } catch (primaryErr) {
       if (fs.existsSync(backup)) {
         const encBak = fs.readFileSync(backup);
-        indexObj = JSON.parse(ce.decryptBinary(encBak, indexKey, header.vaultId).toString('utf8'));
+        indexObj = JSON.parse(ce.decryptBinary(encBak, indexKey, activeVaultId).toString('utf8'));
       } else {
         dek.fill(0);
         indexKey.fill(0);
@@ -450,6 +482,8 @@ Windows Gezgini ile kasa klasörüne bakan hiç kimse dosya adlarını, klasör 
     this.indexKey = indexKey;
     this.fileKey = fileKey;
     this.index = indexObj;
+    this.isDecoy = openedAsDecoy;
+    this.activeVaultId = activeVaultId;
     this.unlocked = true;
 
     return this.getPublicState();
@@ -479,6 +513,8 @@ Windows Gezgini ile kasa klasörüne bakan hiç kimse dosya adlarını, klasör 
     this.index = null;
     this.header = null;
     this.vaultDir = null;
+    this.isDecoy = false;
+    this.activeVaultId = null;
     this.unlocked = false;
     return { ok: true };
   }
@@ -535,6 +571,8 @@ Windows Gezgini ile kasa klasörüne bakan hiç kimse dosya adlarını, klasör 
     this.index = null;
     this.header = null;
     this.vaultDir = null;
+    this.isDecoy = false;
+    this.activeVaultId = null;
     this.unlocked = false;
 
     if (process.platform === 'win32') {
@@ -628,6 +666,8 @@ Windows Gezgini ile kasa klasörüne bakan hiç kimse dosya adlarını, klasör 
       kdfAlgorithm: this.header.kdf?.algorithm || 'argon2id',
       keyfileRequired: Boolean(this.header.keyfileRequired),
       hasRecovery: Boolean(this.header.recoveryWrappedDEK),
+      hasDecoy: Boolean(!this.isDecoy && this.header.decoy),
+      isDecoy: Boolean(this.isDecoy),
       createdAt: this.header.createdAt,
       fileCount,
       folderCount,
@@ -1297,6 +1337,208 @@ Windows Gezgini ile kasa klasörüne bakan hiç kimse dosya adlarını, klasör 
     };
     copyRecursive(this.vaultDir, destDir);
     return { ok: true, destDir };
+  }
+
+  /**
+   * Setup a plausible-deniability Decoy Vault unlocked by a separate decoy password.
+   */
+  setupDecoyVault({ decoyPassword, decoyName = 'Günlük Notlar' }) {
+    this.requireUnlocked();
+    if (this.isDecoy) throw new Error('Tuzak oturumda bu işlem yapılamaz.');
+    if (!decoyPassword || decoyPassword.length < 6) {
+      throw new Error('Tuzak parola en az 6 karakter olmalıdır.');
+    }
+    const decoyVaultId = crypto.randomUUID();
+    const kdf = ce.getDefaultKdfParams();
+    const salt = crypto.randomBytes(16);
+    const decoyDek = crypto.randomBytes(32);
+    const kek = ce.deriveKEK(decoyPassword, salt, kdf, null);
+    let wrappedDEK;
+    let canary;
+    try {
+      wrappedDEK = ce.encryptBuffer(decoyDek, kek, `${decoyVaultId}:dek`);
+      canary = ce.encryptBuffer(Buffer.from(CANARY_PLAINTEXT, 'utf8'), decoyDek, `${decoyVaultId}:canary`);
+    } finally {
+      kek.fill(0);
+    }
+
+    const decoyIndexKey = ce.deriveSubkey(decoyDek, 'kasaos-index-v1');
+    const decoyFileKey = ce.deriveSubkey(decoyDek, 'kasaos-file-v1');
+    try {
+      const now = new Date().toISOString();
+      const noteId = crypto.randomUUID();
+      const blobId = crypto.randomUUID();
+      const noteText = Buffer.from(
+        `# ${decoyName}\n\n- Market alışverişi: süt, ekmek, kahve\n- Hafta sonu yürüyüş planı\n- Kitap okuma listesi\n`,
+        'utf8'
+      );
+      ce.encryptBufferToBlob(noteText, this.getBlobPath(blobId), decoyFileKey, noteId);
+
+      const decoyIdx = this._createInitialIndex(decoyName);
+      decoyIdx.nodes.notes.children = [noteId];
+      decoyIdx.nodes[noteId] = {
+        id: noteId,
+        parentId: 'notes',
+        name: 'Haftalik-Plan.md',
+        type: 'file',
+        blobId,
+        size: noteText.length,
+        mimeType: 'text/markdown; charset=utf-8',
+        inTrash: false,
+        createdAt: now,
+        updatedAt: now
+      };
+      const encDecoy = ce.encryptBinary(Buffer.from(JSON.stringify(decoyIdx), 'utf8'), decoyIndexKey, decoyVaultId);
+      ce.writeFileAtomic(this.getIndexPath(this.vaultDir, true), encDecoy);
+    } finally {
+      decoyDek.fill(0);
+      decoyIndexKey.fill(0);
+      decoyFileKey.fill(0);
+    }
+
+    this.header.decoy = {
+      vaultId: decoyVaultId,
+      vaultName: decoyName,
+      kdf,
+      salt: salt.toString('hex'),
+      wrappedDEK,
+      canary,
+      createdAt: new Date().toISOString()
+    };
+    this.header.updatedAt = new Date().toISOString();
+    this._writeHeader();
+    return { ok: true, decoyName };
+  }
+
+  removeDecoyVault() {
+    this.requireUnlocked();
+    if (this.isDecoy) throw new Error('Tuzak oturumda bu işlem yapılamaz.');
+    if (this.header.decoy) {
+      delete this.header.decoy;
+      this.header.updatedAt = new Date().toISOString();
+      this._writeHeader();
+    }
+    for (const p of [this.getIndexPath(this.vaultDir, true), this.getIndexBackupPath(this.vaultDir, true)]) {
+      if (fs.existsSync(p)) {
+        try { ce.secureDeleteFile(p); } catch {}
+      }
+    }
+    return { ok: true };
+  }
+
+  _buildEncryptedPackageBuffer(fileName, mimeType, rawBuf, sharePassword) {
+    if (!sharePassword || sharePassword.length < 6) {
+      throw new Error('Paylaşım parolası en az 6 karakter olmalıdır.');
+    }
+    const salt = crypto.randomBytes(16);
+    const kdf = ce.getDefaultKdfParams();
+    const kek = ce.deriveKEK(sharePassword, salt, kdf, null);
+    try {
+      const payload = zlib.gzipSync(
+        Buffer.from(
+          JSON.stringify({
+            name: fileName,
+            mimeType: mimeType || guessMime(fileName),
+            size: rawBuf.length,
+            createdAt: new Date().toISOString(),
+            dataBase64: rawBuf.toString('base64')
+          }),
+          'utf8'
+        )
+      );
+      const enc = ce.encryptBinary(payload, kek, 'kasaos-pkg-v1');
+      const kdfBuf = Buffer.from(JSON.stringify(kdf), 'utf8');
+      const lenBuf = Buffer.alloc(4);
+      lenBuf.writeUInt32BE(kdfBuf.length, 0);
+      return Buffer.concat([PKG_MAGIC, salt, lenBuf, kdfBuf, enc]);
+    } finally {
+      kek.fill(0);
+    }
+  }
+
+  exportEncryptedPackage({ fileId, destPath, sharePassword }) {
+    this.requireUnlocked();
+    const node = this.getNode(fileId);
+    if (!node || node.type !== 'file') throw new Error('Geçerli bir dosya seçilmedi.');
+    const raw = this.readFileBuffer(fileId);
+    const pkgBuf = this._buildEncryptedPackageBuffer(node.name, node.mimeType, raw, sharePassword);
+    ce.writeFileAtomic(destPath, pkgBuf);
+    return { ok: true, destPath, size: pkgBuf.length, name: node.name };
+  }
+
+  encryptHostFileToPackage({ sourcePath, destPath, sharePassword }) {
+    this.requireUnlocked();
+    if (!sourcePath || !fs.existsSync(sourcePath)) throw new Error('Kaynak dosya bulunamadı.');
+    const raw = fs.readFileSync(sourcePath);
+    const name = path.basename(sourcePath);
+    const pkgBuf = this._buildEncryptedPackageBuffer(name, guessMime(name), raw, sharePassword);
+    ce.writeFileAtomic(destPath, pkgBuf);
+    return { ok: true, destPath, size: pkgBuf.length, name };
+  }
+
+  importEncryptedPackage({ packagePath, sharePassword, targetFolderId = 'downloads' }) {
+    this.requireUnlocked();
+    if (!packagePath || !fs.existsSync(packagePath)) throw new Error('Paket dosyası bulunamadı.');
+    if (!sharePassword) throw new Error('Paket parolası gereklidir.');
+    const buf = fs.readFileSync(packagePath);
+    if (buf.length < 26 || !buf.subarray(0, 6).equals(PKG_MAGIC)) {
+      throw new Error('Geçersiz .kasa şifreli paket dosyası.');
+    }
+    const salt = buf.subarray(6, 22);
+    const kdfLen = buf.readUInt32BE(22);
+    if (26 + kdfLen >= buf.length) throw new Error('Bozuk paket başlığı.');
+    const kdf = JSON.parse(buf.subarray(26, 26 + kdfLen).toString('utf8'));
+    const enc = buf.subarray(26 + kdfLen);
+    const kek = ce.deriveKEK(sharePassword, salt, kdf, null);
+    let obj;
+    try {
+      const gz = ce.decryptBinary(enc, kek, 'kasaos-pkg-v1');
+      obj = JSON.parse(zlib.gunzipSync(gz).toString('utf8'));
+    } catch {
+      throw new Error('Paket parolası hatalı veya dosya bozulmuş.');
+    } finally {
+      kek.fill(0);
+    }
+    const raw = Buffer.from(obj.dataBase64, 'base64');
+    return this.createFile(targetFolderId, obj.name || 'paket-dosya.bin', raw, obj.mimeType || guessMime(obj.name));
+  }
+
+  shredHostFiles(filePaths) {
+    this.requireUnlocked();
+    if (!Array.isArray(filePaths) || filePaths.length === 0) throw new Error('Dosya seçilmedi.');
+    const shredded = [];
+    for (const fp of filePaths) {
+      if (!fp || !fs.existsSync(fp)) continue;
+      const st = fs.statSync(fp);
+      if (st.isDirectory()) {
+        ce.secureDeleteDir(fp);
+      } else {
+        // 3-pass cryptographic overwrite + unlink
+        const len = st.size;
+        if (len > 0) {
+          const fd = fs.openSync(fp, 'r+');
+          try {
+            const chunkSize = Math.min(len, 1024 * 1024);
+            for (let pass = 0; pass < 3; pass++) {
+              let pos = 0;
+              while (pos < len) {
+                const toWrite = Math.min(chunkSize, len - pos);
+                const rnd = crypto.randomBytes(toWrite);
+                fs.writeSync(fd, rnd, 0, toWrite, pos);
+                pos += toWrite;
+              }
+              fs.fsyncSync(fd);
+            }
+            fs.ftruncateSync(fd, 0);
+          } finally {
+            fs.closeSync(fd);
+          }
+        }
+        fs.unlinkSync(fp);
+      }
+      shredded.push(path.basename(fp));
+    }
+    return { count: shredded.length, files: shredded };
   }
 }
 

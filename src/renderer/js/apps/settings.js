@@ -93,6 +93,16 @@
               <button class="btn btn-danger" id="btn-destroy-vault">🔥 Kasayı Kalıcı Olarak İmha Et</button>
             </div>
           </div>
+
+          <div class="card-box">
+            <h3>ℹ️ Hakkında</h3>
+            <p style="font-size:13px;color:var(--text-secondary);margin-top:8px;line-height:1.7">
+              <strong>KasaOS v1.0.0</strong> — Şifreli Sanal Masaüstü (Argon2id + AES-256-GCM)<br/>
+              <strong>Geliştirici:</strong> Erol Dizdar<br/>
+              <strong>Web:</strong> <a href="https://www.eroldizdar.tr" target="_blank" rel="noopener" style="color:var(--accent)">https://www.eroldizdar.tr</a><br/>
+              <strong>GitHub:</strong> <a href="https://github.com/edizdar/KasaOS" target="_blank" rel="noopener" style="color:var(--accent)">https://github.com/edizdar/KasaOS</a>
+            </p>
+          </div>
         </div>
       </div>`;
 

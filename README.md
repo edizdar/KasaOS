@@ -98,5 +98,10 @@ npm start
 | `Alt + Left / Right` | Snap active window left / right |
 | `Ctrl + S` | Save encrypted file in Studio |
 
+## Hakkında / About
+- **Geliştirici / Developer:** Erol Dizdar
+- **Web:** [https://www.eroldizdar.tr](https://www.eroldizdar.tr)
+- **GitHub:** [https://github.com/edizdar/KasaOS](https://github.com/edizdar/KasaOS)
+
 ## License
 Distributed under the [MIT License](LICENSE).
